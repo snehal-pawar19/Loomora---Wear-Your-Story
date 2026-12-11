@@ -6,6 +6,8 @@ import { useShop } from '../context/ShopContext.jsx';
 import { getNewArrivals, getTrending } from '../services/productService.js';
 import products from '../data/products.js';
 import { PIC, handleImgError } from '../utils/imageUtils.js';
+import StyleMatch from '../components/StyleMatch.jsx';
+import SmartGiftFinder from '../components/SmartGiftFinder.jsx';
 
 export default function Home() {
   const { showToast } = useShop();
@@ -60,6 +62,10 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      <StyleMatch products={products} />
+
+      <SmartGiftFinder products={products} />
 
       <section className="section container">
         <div className="section-header">

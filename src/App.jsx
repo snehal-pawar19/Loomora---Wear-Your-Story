@@ -12,6 +12,8 @@ import Profile from './pages/Profile.jsx';
 import Checkout from './pages/Checkout.jsx';
 import OrderSuccess from './pages/OrderSuccess.jsx';
 import NotFound from './pages/NotFound.jsx';
+import Compare from './pages/Compare.jsx';
+import CompareBar from './components/CompareBar.jsx';
 
 function Layout() {
   const { toast, hideToast } = useShop();
@@ -21,6 +23,7 @@ function Layout() {
     <>
       <Navbar onOpenMobile={() => setMobileOpen(true)} />
       <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <CompareBar />
       <main>
         <Outlet />
       </main>
@@ -41,6 +44,7 @@ function App() {
           <Route path="product/:id" element={<ProductDetails />} />
           <Route path="cart" element={<Cart />} />
           <Route path="wishlist" element={<Wishlist />} />
+          <Route path="compare" element={<Compare />} />
           <Route path="login" element={<Login />} />
           <Route path="profile" element={<Profile />} />
           <Route path="checkout" element={<Checkout />} />

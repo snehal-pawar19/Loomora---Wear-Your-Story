@@ -16,7 +16,7 @@ export default function Wishlist() {
       <div className="container" style={{padding:'4rem 0'}}>
         <EmptyState
           icon={<Heart size={36}/>}
-          title="Your wishlist is empty"
+          title="Your style wishlist is empty"
           message="Save items you love here. Click the heart on any product."
           actionLabel="Discover Products"
           actionHref="/products"
@@ -29,7 +29,7 @@ export default function Wishlist() {
     <div className="container">
       <div style={{padding:'2rem 0'}}>
         <div className="wishlist-header">
-          <h1 style={{fontFamily:'var(--font-serif)'}}>Wishlist</h1>
+          <h1 style={{fontFamily:'var(--font-serif)'}}>My Style Wishlist</h1>
           <span className="wishlist-count">
             {wishlistCount} {wishlistCount === 1 ? 'item' : 'items'}
           </span>

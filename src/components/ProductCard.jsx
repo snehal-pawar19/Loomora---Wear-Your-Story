@@ -3,10 +3,11 @@ import { Heart, Star, Plus } from 'lucide-react';
 import { useShop } from '../context/ShopContext.jsx';
 import { safeImgSrc } from '../utils/imageUtils.js';
 
-export default function ProductCard({ product }) {
+export default function ProductCard({ product, addButtonLabel = 'Add to Bag', showViewProduct = false }) {
   const navigate = useNavigate();
-  const { toggleWishlist, isInWishlist, addToCart, showToast } = useShop();
+  const { toggleWishlist, isInWishlist, addToCart, showToast, toggleCompare, isInCompare } = useShop();
   const inWishlist = isInWishlist(product.id);
+  const inCompare = isInCompare(product.id);
   const needsSize = product.sizes && product.sizes.length > 0 && product.sizes[0] !== 'One Size';
 
   const handleCardClick = (_e) => {
@@ -16,6 +17,11 @@ export default function ProductCard({ product }) {
   const handleWishlist = (e) => {
     e.stopPropagation();
     toggleWishlist(product.id);
+  };
+
+  const handleCompare = (e) => {
+    e.stopPropagation();
+    toggleCompare(product.id);
   };
 
   const handleAddToBag = (e) => {
@@ -76,8 +82,26 @@ export default function ProductCard({ product }) {
             </>
           )}
         </div>
+        <button
+          className="btn btn-secondary btn-sm"
+          style={{ width: '100%', marginBottom: 'var(--space-2)' }}
+          onClick={handleCompare}
+          aria-pressed={inCompare}
+        >
+          {inCompare ? 'Remove Compare' : 'Compare'}
+        </button>
+        {showViewProduct && (
+          <Link
+            to={`/products/${product.id}`}
+            className="btn btn-secondary btn-sm"
+            style={{ width: '100%', marginBottom: 'var(--space-2)' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            View Product
+          </Link>
+        )}
         <button className="btn btn-secondary btn-sm add-to-bag" onClick={handleAddToBag}>
-          <Plus size={14}/> Add to Bag
+          <Plus size={14}/> {addButtonLabel}
         </button>
       </div>
     </div>

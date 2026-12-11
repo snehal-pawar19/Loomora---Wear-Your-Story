@@ -17,6 +17,12 @@ export function ShopProvider({ children }) {
 
   const [cart, setCart] = useState(() => getInitialLocal('loomora_cart', []));
   const [wishlist, setWishlist] = useState(() => getInitialLocal('loomora_wishlist', []));
+  const [compareIds, setCompareIds] = useState(() => {
+    const stored = getInitialLocal('loomora_compare', []);
+    return Array.isArray(stored)
+      ? [...new Set(stored.filter((id) => products.some((product) => product.id === id)))].slice(0, 3)
+      : [];
+  });
   const [auth, setAuth] = useState(() => {
     const stored = getInitialLocal('loomora_auth', {});
     if (stored.token) {
@@ -175,6 +181,26 @@ export function ShopProvider({ children }) {
     return wishlist.includes(productId);
   }
 
+  function toggleCompare(productId) {
+    if (compareIds.includes(productId)) {
+      setCompareIds((current) => current.filter((id) => id !== productId));
+      return;
+    }
+    if (compareIds.length >= 3) {
+      showToast('Compare limit reached', 'You can compare up to 3 products at a time.', 'info');
+      return;
+    }
+    setCompareIds((current) => [...current, productId]);
+  }
+
+  function removeFromCompare(productId) {
+    setCompareIds((current) => current.filter((id) => id !== productId));
+  }
+
+  function isInCompare(productId) {
+    return compareIds.includes(productId);
+  }
+
   async function login(user, isRegistration = false) {
     const guestCart = auth.token ? [] : cart;
     const guestWishlist = auth.token ? [] : wishlist;
@@ -236,6 +262,11 @@ export function ShopProvider({ children }) {
     []
   );
 
+  const compareProducts = useMemo(
+    () => compareIds.map((id) => productsMap[id]).filter(Boolean),
+    [compareIds, productsMap]
+  );
+
   const cartItems = useMemo(
     () =>
       cart
@@ -294,6 +325,14 @@ export function ShopProvider({ children }) {
 
   useEffect(() => {
     try {
+      localStorage.setItem('loomora_compare', JSON.stringify(compareIds));
+    } catch (_err) {
+      /* localStorage unavailable — silently ignore */
+    }
+  }, [compareIds]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem('loomora_auth', JSON.stringify(auth));
     } catch (_err) {
       /* localStorage unavailable — silently ignore */
@@ -341,6 +380,9 @@ export function ShopProvider({ children }) {
     cartCount,
     wishlist,
     wishlistCount,
+    compareIds,
+    compareProducts,
+    compareCount: compareIds.length,
     auth,
     promo,
     toast,
@@ -356,6 +398,9 @@ export function ShopProvider({ children }) {
     clearCart,
     toggleWishlist,
     isInWishlist,
+    toggleCompare,
+    removeFromCompare,
+    isInCompare,
     login,
     logout,
     applyPromo,

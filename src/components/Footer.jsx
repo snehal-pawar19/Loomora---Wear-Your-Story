@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Instagram, Facebook, Twitter, MapPin, Mail, Phone } from 'lucide-react';
+import { Instagram, Facebook, Twitter, MapPin, Mail, Phone, MessageCircle } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -31,7 +31,7 @@ export default function Footer() {
           <div>
             <div className="footer-heading">Customer Care</div>
             <div className="footer-links">
-              <a href="#" className="footer-link">Contact Us</a>
+              <a href="https://wa.me/919322588024" className="footer-link" target="_blank" rel="noopener noreferrer">Contact Us</a>
               <a href="#" className="footer-link">Shipping & Returns</a>
               <a href="#" className="footer-link">Size Guide</a>
               <a href="#" className="footer-link">FAQs</a>
@@ -49,13 +49,20 @@ export default function Footer() {
             </div>
             <div style={{marginTop:'1.5rem',fontSize:13,color:'var(--color-muted)'}}>
               <p style={{display:'flex',gap:'8px',alignItems:'flex-start',marginBottom:'.5rem'}}>
-                <MapPin size={14} style={{flexShrink:0,marginTop:'2px'}}/> 123 Studio Lane, Brooklyn, NY 11201
+                <MapPin size={14} style={{flexShrink:0,marginTop:'2px'}}/> Pune, Maharashtra, India
               </p>
               <p style={{display:'flex',gap:'8px',alignItems:'center',marginBottom:'.5rem'}}>
                 <Mail size={14}/> hello@loomora.com
               </p>
               <p style={{display:'flex',gap:'8px',alignItems:'center'}}>
-                <Phone size={14}/> +1 (555) 123-4567
+                <Phone size={14}/>
+                <a href="tel:+919322588024" style={{color:'inherit'}}>+91 93225 88024</a>
+              </p>
+              <p style={{display:'flex',gap:'8px',alignItems:'center',marginTop:'.5rem'}}>
+                <MessageCircle size={14}/>
+                <a href="https://wa.me/919322588024" target="_blank" rel="noopener noreferrer" style={{color:'inherit'}}>
+                  WhatsApp: +91 93225 88024
+                </a>
               </p>
             </div>
           </div>
