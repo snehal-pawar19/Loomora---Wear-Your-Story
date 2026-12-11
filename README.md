@@ -119,9 +119,6 @@ Through this project, I gained practical experience in:
 
 ## 🔮 Future Enhancements
 
-* User authentication and registration
-* Backend API integration
-* MongoDB database integration
 * Online payment gateway
 * Order tracking
 * Admin dashboard
@@ -147,3 +144,41 @@ If you find this project useful or interesting, consider giving the repository a
 ---
 
 **Loomora – A modern shopping experience built with React.js.**
+
+## Authentication and backend
+
+The backend is an Express API backed by SQLite. Run it from the `backend` folder with Node.js 22 or newer:
+
+```powershell
+cd backend
+npm install
+npm run dev
+```
+
+Configure `backend/.env` from `backend/.env.example`. Set `JWT_SECRET` to a unique random value of at least 32 characters; do not use the example placeholder or commit `.env`. The API listens on port 5000 by default, serves `/api/health`, and allows only the exact origins listed in `FRONTEND_ORIGIN` (comma-separated).
+
+In another terminal, run the frontend from the repository root:
+
+```powershell
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+The Vite development proxy sends `/api` requests to `http://localhost:5000`. `VITE_API_URL` may be set to the API origin or the full API base URL; production builds require it and require HTTPS. For the provided Render backend, set it to `https://loomora-wear-your-story.onrender.com/api` in the frontend host's build environment.
+
+For Render, set the backend `FRONTEND_ORIGIN` to the exact deployed frontend origin (plus any local origins you still need), `JWT_SECRET` to a new secret, and `DATABASE_PATH` to a file on an attached persistent disk such as `/var/data/loomora.sqlite`. SQLite files on Render's default ephemeral filesystem are not persistent across service replacement or restart. Configure the persistent disk mount before pointing `DATABASE_PATH` there; this application initializes the schema without deleting existing records.
+
+For the Render Node service, keep the repository root as the service root (the backend seeds the catalog from `src/data/products.js`), use `npm --prefix backend ci` as the build command and `npm --prefix backend start` as the start command, and set the health-check path to `/api/health`. For a separate Render static frontend, use `npm ci` and `npm run build`, publish `dist`, and configure `VITE_API_URL` in its build environment before deploying. Add that site's exact `https://...onrender.com` origin to the backend's `FRONTEND_ORIGIN`.
+
+Authentication endpoints are `POST /api/auth/register` and `POST /api/auth/login`. They return a short-lived configured JWT and only public user fields. The browser stores the bearer token in local storage to preserve sign-in across refreshes; logout removes it locally, and the token remains valid until expiration. Backend tests can be run with `cd backend; npm test`; frontend lint/build can be run from the repository root with `npm run lint` and `npm run build`.
+
+## Approved deployment workflow
+
+Saving files in VS Code does not commit or deploy them. Use **Terminal → Run Task → Loomora: verify changes** for lint, backend tests, a production frontend build, and a high-confidence scan of tracked diffs. To publish, use **Terminal → Run Task → Loomora: approve, commit and push main**. It accepts only the `main` branch and this repository's `origin`, asks for the exact paths to stage (or an explicit `ALL`), blocks sensitive file types and detected secret patterns, reruns checks, fetches `origin/main`, and requires the exact approvals `COMMIT` and `PUSH`. It never force-pushes. Declining `PUSH` leaves the approved commit local. After a push, it can report GitHub CI/Vercel statuses; if Render does not publish a GitHub status, the task says so rather than claiming success.
+
+The tasks are implemented by `scripts/publish-main.ps1` and `.vscode/tasks.json`. GitHub Actions runs the single `CI` workflow on pull requests and pushes to `main`, checking the frontend lint/build and backend tests. The local publish task runs these checks before pushing; a manual push that bypasses the task is not pre-tested by it.
+
+The repository's remote is `origin` and the production branch is `main`. GitHub currently reports a successful Vercel deployment status for the current `main` commit. The Vercel project's production-branch setting is external to this repository and must remain `main`. I could not verify the Render service's Git repository/branch or Auto-Deploy setting from repository metadata; no Render deployment status was present in GitHub. In the existing Render service (do not create a second service), verify that it is connected to this repository, deploys branch `main` automatically on commit, and uses the repository root with `npm --prefix backend ci` / `npm --prefix backend start`. The backend must keep access to `src/data/products.js`. Production variables and the SQLite disk are managed in Render/Vercel settings and are not changed by this workflow.
+
+The publish task's secret checks are safeguards, not a substitute for review. `.env` files, SQLite/database files, private-key formats, credential JSON, and `.vercel` metadata are ignored or blocked from staging; never put production secrets in the repository. The task only stages the paths you select and does not deploy unfinished work.
