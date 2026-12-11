@@ -1,44 +1,17 @@
-import axios from 'axios';
+import api from './api.js';
 import products from '../data/products.js';
 
 export async function getProducts(signal) {
-  try {
-    const res = await axios.get('https://fakestoreapi.com/products/category/jewelery?limit=4', {
-      signal,
-      timeout: 2000,
-    });
-
-    if (res && Array.isArray(res.data) && res.data.length >= 2) {
-      const bonus = res.data.slice(0, 4).map((item, idx) => {
-        const localBase = products[products.length - 1 - ((idx + 2) % 6)];
-        const basePrice = Math.max(39, Math.min(189, Math.round(item.price * 1.2)));
-        const orig = Math.round(basePrice * 1.3);
-        return {
-          id: 300 + idx,
-          brand: 'ARCADIA',
-          title: item.title.length > 55 ? item.title.slice(0, 53) + '…' : item.title,
-          category: 'beauty',
-          gender: 'unisex',
-          price: basePrice,
-          originalPrice: orig,
-          discount: Math.round(((orig - basePrice) / orig) * 100),
-          rating: Math.max(3.9, Math.min(4.9, Number(item.rating?.rate) || 4.3)),
-          reviewCount: item.rating?.count || 124,
-          sizes: (localBase.sizes && localBase.sizes.length) ? localBase.sizes : ['One Size'],
-          colors: localBase.colors || [],
-          description: item.description?.slice(0, 150) || localBase.description,
-          image: localBase.image,
-          images: localBase.images,
-          isNew: idx < 2,
-          isTrending: idx >= 2,
-        };
-      });
-      return [...products, ...bonus];
-    }
-    return products;
-  } catch (_err) {
-    return products;
+  const response = await api.get('/products', { signal });
+  if (!Array.isArray(response.data)) {
+    throw new Error('The product API returned an invalid response.');
   }
+  return response.data;
+}
+
+export async function fetchProductById(id, signal) {
+  const response = await api.get(`/products/${encodeURIComponent(id)}`, { signal });
+  return response.data;
 }
 
 export function getProductById(id, list = products) {

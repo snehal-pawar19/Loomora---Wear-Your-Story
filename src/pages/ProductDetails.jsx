@@ -4,6 +4,7 @@ import { Star, Plus, Minus, Heart, ShoppingBag, Truck } from 'lucide-react';
 import { ProductGrid, EmptyState } from '../components/Navname.jsx';
 import { useShop } from '../context/ShopContext.jsx';
 import products from '../data/products.js';
+import { fetchProductById } from '../services/productService.js';
 import { safeImgSrc } from '../utils/imageUtils.js';
 
 const colorHexMap = {
@@ -38,13 +39,28 @@ export default function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart, toggleWishlist, isInWishlist, showToast } = useShop();
+  const [remoteProduct, setRemoteProduct] = useState(null);
 
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedSize, setSelectedSize] = useState(null);
   const [qty, setQty] = useState(1);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [pincode, setPincode] = useState('');
-  const product = products.find((item) => String(item.id) === String(id));
+  const localProduct = products.find((item) => String(item.id) === String(id));
+  const product = remoteProduct || localProduct;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setRemoteProduct(null);
+    fetchProductById(id, controller.signal)
+      .then(setRemoteProduct)
+      .catch((error) => {
+        if (error.name !== 'CanceledError' && error.code !== 'ERR_CANCELED') {
+          console.error('Could not load product details from the API:', error);
+        }
+      });
+    return () => controller.abort();
+  }, [id]);
 
   useEffect(() => {
     setSelectedColor(product && product.colors && product.colors[0] ? product.colors[0] : null);

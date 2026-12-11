@@ -4,4 +4,7 @@ dist-ssr
 *.local
 .env
 .env.*
+!backend/.env.example
 .DS_Store
+backend/database/*.sqlite
+backend/database/*.sqlite-*

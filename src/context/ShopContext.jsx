@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import products from '../data/products.js';
+import api, { getApiError, setAuthToken } from '../services/api.js';
 
 const ShopContext = createContext(null);
 
@@ -16,7 +17,15 @@ export function ShopProvider({ children }) {
 
   const [cart, setCart] = useState(() => getInitialLocal('loomora_cart', []));
   const [wishlist, setWishlist] = useState(() => getInitialLocal('loomora_wishlist', []));
-  const [auth, setAuth] = useState(() => getInitialLocal('loomora_auth', { isLoggedIn: false, userName: '', email: '' }));
+  const [auth, setAuth] = useState(() => {
+    const stored = getInitialLocal('loomora_auth', {});
+    if (stored.token) {
+      setAuthToken(stored.token);
+      return stored;
+    }
+    setAuthToken(null);
+    return { isLoggedIn: false, userName: '', email: '', token: null };
+  });
   const [promo, setPromo] = useState(() => getInitialLocal('loomora_promo', { code: null, percent: 0 }));
   const [toast, setToast] = useState({ visible: false, type: 'info', title: '', message: '' });
 
@@ -31,6 +40,20 @@ export function ShopProvider({ children }) {
     setToast({ visible: false, type: 'info', title: '', message: '' });
   }
 
+  function applyRemoteCart(remoteCart) {
+    setCart(remoteCart.items.map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      qty: item.qty,
+      size: item.size,
+      color: item.color,
+    })));
+  }
+
+  function showApiError(title, error) {
+    showToast(title, getApiError(error), 'error');
+  }
+
   function addToCart(product, size, color, qty = 1) {
     const needsSize = product.sizes && product.sizes.length > 0 && product.sizes[0] !== 'One Size';
     if (needsSize && !size) {
@@ -38,30 +61,40 @@ export function ShopProvider({ children }) {
       return;
     }
 
+    if (auth.token) {
+      api.post('/cart', { productId: product.id, qty, size: size || '', color: color || '' })
+        .then(({ data }) => applyRemoteCart(data))
+        .then(() => showToast('Added to Cart', `${product.title} has been added to your cart.`, 'success'))
+        .catch((error) => showApiError('Could not update cart', error));
+      return;
+    }
+
     setCart((prev) => {
       const existingIdx = prev.findIndex(
-        (item) =>
-          item.productId === product.id &&
-          item.size === size &&
-          item.color === color
+        (item) => item.productId === product.id && item.size === size && item.color === color
       );
-
       if (existingIdx >= 0) {
         const updated = [...prev];
-        updated[existingIdx] = {
-          ...updated[existingIdx],
-          qty: updated[existingIdx].qty + qty,
-        };
+        updated[existingIdx] = { ...updated[existingIdx], qty: updated[existingIdx].qty + qty };
         return updated;
       }
-
       return [...prev, { productId: product.id, qty, size, color }];
     });
-
     showToast('Added to Cart', `${product.title} has been added to your cart.`, 'success');
   }
 
   function removeFromCart(productId, size, color) {
+    if (auth.token) {
+      const item = cart.find((entry) =>
+        entry.productId === productId && entry.size === size && entry.color === color
+      );
+      if (item && item.id) {
+        api.delete(`/cart/${item.id}`)
+          .then(({ data }) => applyRemoteCart(data))
+          .catch((error) => showApiError('Could not update cart', error));
+        return;
+      }
+    }
     setCart((prev) =>
       prev.filter(
         (item) =>
@@ -75,6 +108,17 @@ export function ShopProvider({ children }) {
       removeFromCart(productId, size, color);
       return;
     }
+    if (auth.token) {
+      const item = cart.find((entry) =>
+        entry.productId === productId && entry.size === size && entry.color === color
+      );
+      if (item && item.id) {
+        api.patch(`/cart/${item.id}`, { qty: newQty })
+          .then(({ data }) => applyRemoteCart(data))
+          .catch((error) => showApiError('Could not update cart', error));
+        return;
+      }
+    }
     setCart((prev) =>
       prev.map((item) =>
         item.productId === productId && item.size === size && item.color === color
@@ -84,37 +128,93 @@ export function ShopProvider({ children }) {
     );
   }
 
-  function clearCart() {
-    setCart([]);
+  async function clearCart() {
+    if (auth.token) {
+      try {
+        const { data } = await api.delete('/cart');
+        applyRemoteCart(data);
+      } catch (error) {
+        showApiError('Could not clear cart', error);
+        return;
+      }
+    } else {
+      setCart([]);
+    }
     setPromo({ code: null, percent: 0 });
   }
 
   function toggleWishlist(productId) {
-    let newState;
+    if (auth.token) {
+      const isSaved = wishlist.includes(productId);
+      const request = isSaved
+        ? api.delete(`/wishlist/${encodeURIComponent(productId)}`)
+        : api.post('/wishlist', { productId });
+      request
+        .then(({ data }) => setWishlist(data.productIds))
+        .then(() => showToast(
+          isSaved ? 'Removed from Wishlist' : 'Added to Wishlist',
+          isSaved ? 'Item has been removed from your wishlist.' : 'Item has been added to your wishlist.',
+          'success'
+        ))
+        .catch((error) => showApiError('Could not update wishlist', error));
+      return;
+    }
+
     setWishlist((prev) => {
       if (prev.includes(productId)) {
-        newState = prev.filter((id) => id !== productId);
         showToast('Removed from Wishlist', 'Item has been removed from your wishlist.', 'success');
+        return prev.filter((id) => id !== productId);
       } else {
-        newState = [...prev, productId];
         showToast('Added to Wishlist', 'Item has been added to your wishlist.', 'success');
+        return [...prev, productId];
       }
-      return newState;
     });
-    return newState;
   }
 
   function isInWishlist(productId) {
     return wishlist.includes(productId);
   }
 
-  function login(userName, email) {
-    setAuth({ isLoggedIn: true, userName, email });
-    showToast('Welcome Back', `Hello ${userName}, you are now logged in.`, 'success');
+  async function login(user) {
+    const guestCart = auth.token ? [] : cart;
+    const guestWishlist = auth.token ? [] : wishlist;
+    setAuthToken(user.token);
+    try {
+      for (const item of guestCart) {
+        await api.post('/cart', {
+          productId: item.productId,
+          qty: item.qty,
+          size: item.size || '',
+          color: item.color || '',
+        });
+      }
+      for (const productId of guestWishlist) {
+        await api.post('/wishlist', { productId });
+      }
+      const [remoteCart, remoteWishlist] = await Promise.all([
+        api.get('/cart'),
+        api.get('/wishlist'),
+      ]);
+      applyRemoteCart(remoteCart.data);
+      setWishlist(remoteWishlist.data.productIds);
+      setAuth({
+        isLoggedIn: true,
+        userName: user.name,
+        email: user.email,
+        token: user.token,
+      });
+      showToast('Welcome Back', `Hello ${user.name}, you are now logged in.`, 'success');
+    } catch (error) {
+      setAuthToken(null);
+      throw error;
+    }
   }
 
   function logout() {
-    setAuth({ isLoggedIn: false, userName: '', email: '' });
+    setAuthToken(null);
+    setAuth({ isLoggedIn: false, userName: '', email: '', token: null });
+    setCart([]);
+    setWishlist([]);
     showToast('Logged Out', 'You have been successfully logged out.', 'success');
   }
 
@@ -203,6 +303,34 @@ export function ShopProvider({ children }) {
       /* localStorage unavailable — silently ignore */
     }
   }, [promo]);
+
+  useEffect(() => {
+    setAuthToken(auth.token);
+    if (!auth.token) return;
+    Promise.all([api.get('/cart'), api.get('/wishlist')])
+      .then(([remoteCart, remoteWishlist]) => {
+        setCart(remoteCart.data.items.map((item) => ({
+          id: item.id,
+          productId: item.productId,
+          qty: item.qty,
+          size: item.size,
+          color: item.color,
+        })));
+        setWishlist(remoteWishlist.data.productIds);
+      })
+      .catch((error) => {
+        setAuthToken(null);
+        setAuth({ isLoggedIn: false, userName: '', email: '', token: null });
+        setCart([]);
+        setWishlist([]);
+        setToast({
+          visible: true,
+          type: 'error',
+          title: 'Session expired',
+          message: getApiError(error),
+        });
+      });
+  }, [auth.token]);
 
   const value = {
     cartItems,

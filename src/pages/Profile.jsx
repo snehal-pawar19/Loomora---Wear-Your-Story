@@ -1,44 +1,29 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useShop } from '../context/ShopContext.jsx';
-
-const mockOrders = [
-  {
-    id: 'LOM-ORD-8F3K2A',
-    date: 'September 3, 2025',
-    status: 'Delivered',
-    items: 3,
-    products: 'Oversized Linen Shirt, Cashmere Sweater, Wide Leg Trousers',
-    total: 407,
-  },
-  {
-    id: 'LOM-ORD-7D1M9Q',
-    date: 'August 21, 2025',
-    status: 'Shipped',
-    items: 2,
-    products: 'Silk Slip Dress, Handloom Maxi Dress',
-    total: 368,
-  },
-  {
-    id: 'LOM-ORD-5P8X4R',
-    date: 'September 9, 2025',
-    status: 'Processing',
-    items: 4,
-    products: 'Linen Button-Down, Ceramic Vase, Linen Throw, Scented Candle Set',
-    total: 340,
-  },
-];
+import api, { getApiError } from '../services/api.js';
 
 export default function Profile() {
   const navigate = useNavigate();
-  const { auth, logout, cartCount, wishlistCount } = useShop();
+  const { auth, logout, cartCount, wishlistCount, showToast } = useShop();
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState('');
 
   useEffect(() => {
     if (!auth.isLoggedIn) {
       navigate('/login');
     }
   }, [auth.isLoggedIn, navigate]);
+
+  useEffect(() => {
+    if (!auth.token) return;
+    api.get('/orders')
+      .then(({ data }) => setOrders(data))
+      .catch((error) => setOrdersError(getApiError(error)))
+      .finally(() => setOrdersLoading(false));
+  }, [auth.token]);
 
   if (!auth.isLoggedIn) {
     return null;
@@ -68,19 +53,46 @@ export default function Profile() {
         <section>
           <h2 style={{fontFamily:'var(--font-serif)',marginBottom:'1.5rem'}}>Order History</h2>
           <div className="orders-grid">
-            {mockOrders.map(o => (
+            {ordersLoading && <p className="order-date">Loading your orders...</p>}
+            {ordersError && (
+              <p className="form-error">
+                {ordersError}
+                <button
+                  type="button"
+                  className="cart-action"
+                  onClick={() => {
+                    setOrdersError('');
+                    setOrdersLoading(true);
+                    api.get('/orders')
+                      .then(({ data }) => setOrders(data))
+                      .catch((error) => {
+                        const message = getApiError(error);
+                        setOrdersError(message);
+                        showToast('Could not load orders', message, 'error');
+                      })
+                      .finally(() => setOrdersLoading(false));
+                  }}
+                >
+                  Retry
+                </button>
+              </p>
+            )}
+            {!ordersLoading && !ordersError && orders.length === 0 && (
+              <p className="order-date">You have not placed any orders yet.</p>
+            )}
+            {orders.map(o => (
               <div key={o.id} className="order-card">
                 <div className="order-header">
                   <div>
-                    <div className="order-id">#{o.id}</div>
-                    <div className="order-date">{o.date}</div>
+                    <div className="order-id">#{o.orderNumber}</div>
+                    <div className="order-date">{new Date(`${o.createdAt.replace(' ', 'T')}Z`).toLocaleDateString()}</div>
                   </div>
                   <span className={`order-status ${o.status.toLowerCase()}`}>
                     {o.status}
                   </span>
                 </div>
                 <div style={{fontSize:14,color:'var(--color-muted)'}}>
-                  {o.items} {o.items === 1 ? 'item' : 'items'} · {o.products}
+                  {o.items.reduce((sum, item) => sum + item.qty, 0)} {o.items.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'} · {o.items.map(item => item.title).join(', ')}
                 </div>
                 <div className="order-total">Total: ${o.total.toFixed(2)}</div>
               </div>

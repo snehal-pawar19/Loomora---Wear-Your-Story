@@ -3,15 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Shield, Package, CreditCard } from 'lucide-react';
 import { useShop } from '../context/ShopContext.jsx';
 import { safeImgSrc, handleImgError } from '../utils/imageUtils.js';
+import api, { getApiError } from '../services/api.js';
 
 export default function Checkout() {
   const navigate = useNavigate();
   const {
     cartItems,
+    auth,
     total,
     subtotal,
     discountAmt,
     deliveryFee,
+    promo,
     clearCart,
     showToast,
   } = useShop();
@@ -52,21 +55,32 @@ export default function Checkout() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (cartItems.length === 0) {
       showToast('Cart is empty', 'Add some items before checking out.', 'error');
       return;
     }
+    if (!auth.isLoggedIn) {
+      showToast('Sign in required', 'Please sign in or create an account to place your order.', 'error');
+      navigate('/login', { state: { from: '/checkout' } });
+      return;
+    }
     if (!validate()) return;
     setSubmitting(true);
-    setTimeout(() => {
-      const ordNum = 'LOM-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-      clearCart();
+    try {
+      const { data } = await api.post('/orders', {
+        promoCode: promo.code,
+        shipping: { name, address, city, state, pincode, phone },
+      });
+      await clearCart();
       showToast('Order placed', 'Thank you for your demo order!', 'success');
+      navigate('/order-success', { state: { orderNumber: data.orderNumber, total: data.total } });
+    } catch (error) {
+      showToast('Order could not be placed', getApiError(error), 'error');
+    } finally {
       setSubmitting(false);
-      navigate('/order-success', { state: { orderNumber: ordNum, total } });
-    }, 500);
+    }
   };
 
   return (
