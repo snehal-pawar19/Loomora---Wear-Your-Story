@@ -9,7 +9,7 @@ export function requireAuth(req, res, next) {
   }
 
   try {
-    req.user = jwt.verify(token, config.jwtSecret);
+    req.user = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     return next();
   } catch (_error) {
     return res.status(401).json({ error: 'Your session is invalid or has expired.' });

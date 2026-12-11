@@ -23,13 +23,22 @@ if (jwtSecret.length < 32) {
   throw new Error(`JWT_SECRET must contain at least 32 non-whitespace characters; received ${jwtSecret.length}. Check ${envFilePath} and the process environment.`);
 }
 
+const localFrontendOrigins = process.env.NODE_ENV === 'production'
+  ? []
+  : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+const configuredFrontendOrigins = (process.env.FRONTEND_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 export const config = {
   port: Number(process.env.PORT) || 5000,
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  frontendOrigins: (process.env.FRONTEND_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  frontendOrigins: [...new Set([
+    ...localFrontendOrigins,
+    ...configuredFrontendOrigins,
+    'https://loomora-wear-your-story.vercel.app',
+  ])],
   databasePath: process.env.DATABASE_PATH || './database/loomora.sqlite',
 };

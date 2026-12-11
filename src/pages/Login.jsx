@@ -21,18 +21,20 @@ export default function Login() {
   const validate = () => {
     const errs = {};
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (registering && name.trim().length < 2) {
-      errs.name = 'Name must be at least 2 characters';
+    if (registering && (name.trim().length < 2 || name.trim().length > 80)) {
+      errs.name = 'Name must be between 2 and 80 characters';
     }
     if (!email.trim()) {
       errs.email = 'Email is required';
-    } else if (!emailRegex.test(email.trim())) {
+    } else if (email.trim().length > 254 || !emailRegex.test(email.trim())) {
       errs.email = 'Enter a valid email address';
     }
     if (!password) {
       errs.password = 'Password is required';
-    } else if (password.length < 6) {
-      errs.password = 'Password must be at least 6 characters';
+    } else if (registering && password.length < 8) {
+      errs.password = 'Password must be at least 8 characters';
+    } else if (registering && new TextEncoder().encode(password).length > 72) {
+      errs.password = 'Password must be no more than 72 bytes';
     }
     setErrors(errs);
     setFormError('');
@@ -49,7 +51,7 @@ export default function Login() {
         ? { name: name.trim(), email: email.trim(), password }
         : { email: email.trim(), password };
       const { data } = await api.post(endpoint, payload);
-      await login({ ...data.user, token: data.token });
+      await login({ ...data.user, token: data.token }, registering);
       navigate(location.state?.from || '/');
     } catch (error) {
       setFormError(getApiError(error));
@@ -78,6 +80,8 @@ export default function Login() {
                 onChange={e => setName(e.target.value)}
                 placeholder="Your name"
                 autoComplete="name"
+                required
+                maxLength={80}
               />
               {errors.name && <p className="form-error">{errors.name}</p>}
             </div>
@@ -92,6 +96,8 @@ export default function Login() {
               onChange={e => setEmail(e.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
+              required
+              maxLength={254}
             />
             {errors.email && <p className="form-error">{errors.email}</p>}
           </div>
@@ -105,8 +111,11 @@ export default function Login() {
                 className={`form-input ${errors.password ? 'error' : ''}`}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder={registering ? 'At least 8 characters' : 'Your password'}
                 autoComplete={registering ? 'new-password' : 'current-password'}
+                required
+                minLength={registering ? 8 : 1}
+                maxLength={registering ? 72 : 128}
               />
               <span
                 className="password-toggle"

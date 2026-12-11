@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +59,33 @@ test('catalog, auth, cart, wishlist, and orders persist with per-user access', a
 
   const allowedOrigin = await request('/health', { origin: 'http://127.0.0.1:5173' });
   assert.equal(allowedOrigin.response.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5173');
+  const productionOrigin = 'https://loomora-wear-your-story.vercel.app';
+  const allowedProductionOrigin = await request('/health', { origin: productionOrigin });
+  assert.equal(allowedProductionOrigin.response.headers.get('access-control-allow-origin'), productionOrigin);
   assert.equal((await request('/health', { origin: 'https://untrusted.example' })).response.status, 403);
+  const preflight = await fetch(`${apiUrl}/auth/login`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'http://127.0.0.1:5173',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type,authorization',
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5173');
+  assert.match(preflight.headers.get('access-control-allow-methods'), /POST/);
+  assert.match(preflight.headers.get('access-control-allow-headers'), /authorization/i);
+  const productionPreflight = await fetch(`${apiUrl}/auth/register`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: productionOrigin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'content-type,authorization',
+    },
+  });
+  assert.equal(productionPreflight.status, 204);
+  assert.equal(productionPreflight.headers.get('access-control-allow-origin'), productionOrigin);
+  assert.equal(productionPreflight.headers.get('access-control-allow-credentials'), null);
   assert.equal((await request('/missing-endpoint')).response.status, 404);
 
   const catalog = await request('/products');
@@ -71,6 +98,27 @@ test('catalog, auth, cart, wishlist, and orders persist with per-user access', a
   assert.equal(productDetails.data.title, products[0].title);
   assert.equal((await request('/products/not-an-id')).response.status, 400);
   assert.equal((await request('/cart')).response.status, 401);
+
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: { name: 'API Test User', email: 'not-an-email', password: 'TestPass123' },
+  })).response.status, 400);
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: {},
+  })).response.status, 400);
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: { name: '', email: 'missing-fields@example.com', password: 'TestPass123' },
+  })).response.status, 400);
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: { name: 'API Test User', email: 'short-pass@example.com', password: 'short' },
+  })).response.status, 400);
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: { name: 'API Test User', email: 'long-pass@example.com', password: '🔒'.repeat(19) },
+  })).response.status, 400);
 
   const registration = await request('/auth/register', {
     method: 'POST',
@@ -86,6 +134,38 @@ test('catalog, auth, cart, wishlist, and orders persist with per-user access', a
     method: 'POST',
     body: { name: 'API Test User', email: 'api-test@example.com', password: 'TestPass123' },
   })).response.status, 409);
+  assert.equal((await request('/auth/register', {
+    method: 'POST',
+    body: { name: 'API Test User', email: 'API-TEST@example.com', password: 'TestPass123' },
+  })).response.status, 409);
+
+  const concurrentRegistrations = await Promise.all([
+    request('/auth/register', {
+      method: 'POST',
+      body: { name: 'Concurrent User', email: 'concurrent@example.com', password: 'TestPass123' },
+    }),
+    request('/auth/register', {
+      method: 'POST',
+      body: { name: 'Concurrent User', email: 'concurrent@example.com', password: 'TestPass123' },
+    }),
+  ]);
+  assert.deepEqual(
+    concurrentRegistrations.map(({ response }) => response.status).sort(),
+    [201, 409]
+  );
+
+  assert.equal((await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'not-registered@example.com', password: 'TestPass123' },
+  })).response.status, 401);
+  assert.equal((await request('/auth/login', {
+    method: 'POST',
+    body: {},
+  })).response.status, 400);
+  assert.equal((await request('/auth/login', {
+    method: 'POST',
+    body: { email: 'api-test@example.com', password: '' },
+  })).response.status, 400);
 
   const login = await request('/auth/login', {
     method: 'POST',
@@ -93,12 +173,17 @@ test('catalog, auth, cart, wishlist, and orders persist with per-user access', a
   });
   assert.equal(login.response.status, 200);
   assert.ok(login.data.token);
+  const claims = jwt.verify(login.data.token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  assert.ok(claims.exp > claims.iat);
+  assert.deepEqual(Object.keys(login.data.user).sort(), ['email', 'id', 'name']);
+  assert.equal(claims.password_hash, undefined);
   assert.equal((await request('/auth/login', {
     method: 'POST',
     body: { email: 'api-test@example.com', password: 'wrong-password' },
   })).response.status, 401);
 
   const token = login.data.token;
+  assert.equal((await request('/cart', { token: 'invalid-token' })).response.status, 401);
   const addCart = await request('/cart', {
     method: 'POST',
     token,

@@ -175,7 +175,7 @@ export function ShopProvider({ children }) {
     return wishlist.includes(productId);
   }
 
-  async function login(user) {
+  async function login(user, isRegistration = false) {
     const guestCart = auth.token ? [] : cart;
     const guestWishlist = auth.token ? [] : wishlist;
     setAuthToken(user.token);
@@ -203,7 +203,11 @@ export function ShopProvider({ children }) {
         email: user.email,
         token: user.token,
       });
-      showToast('Welcome Back', `Hello ${user.name}, you are now logged in.`, 'success');
+      showToast(
+        isRegistration ? 'Account Created' : 'Welcome Back',
+        `Hello ${user.name}, you are now logged in.`,
+        'success'
+      );
     } catch (error) {
       setAuthToken(null);
       throw error;
